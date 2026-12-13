@@ -13,20 +13,30 @@ describe('TransactionService and auth interceptor', () => {
   const body: TransactionRequest = { type: 'deposito', amount: '12.34' };
   let service: TransactionService;
   let http: HttpTestingController;
+  let auth: AuthService;
 
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
-        { provide: AuthService, useValue: { getAccessToken: () => 'test-token' } },
       ],
     });
     service = TestBed.inject(TransactionService);
     http = TestBed.inject(HttpTestingController);
+    auth = TestBed.inject(AuthService);
+    auth.saveSession({
+      accessToken: 'test-token',
+      refreshToken: 'test-refresh',
+      tokenType: 'Bearer',
+      expiresIn: 20,
+    });
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    auth.clearSession();
+    http.verify();
+  });
 
   it('uses the configured API URL, all CRUD methods and bearer authentication', () => {
     const cases: {
@@ -70,6 +80,30 @@ describe('TransactionService and auth interceptor', () => {
       const request = http.expectOne(target);
       expect(request.request.headers.has('Authorization')).toBe(false);
       request.flush({});
+    }
+  });
+
+  it('shares one refresh across concurrent 401 responses and retries with the new token', () => {
+    service.list().subscribe();
+    service.get('id').subscribe();
+    const unauthorized = { status: 401, statusText: 'Unauthorized' };
+    http.expectOne(url).flush(null, unauthorized);
+    http.expectOne(url + '/id').flush(null, unauthorized);
+
+    const refresh = http.expectOne({ method: 'POST', url: baseUrl + '/auth/refresh' });
+    expect(refresh.request.body).toEqual({ refreshToken: 'test-refresh' });
+    expect(refresh.request.headers.has('Authorization')).toBe(false);
+    refresh.flush({
+      accessToken: 'renewed-token',
+      refreshToken: 'rotated-refresh',
+      tokenType: 'Bearer',
+      expiresIn: 20,
+    });
+
+    for (const target of [url, url + '/id']) {
+      const retry = http.expectOne(target);
+      expect(retry.request.headers.get('Authorization')).toBe('Bearer renewed-token');
+      retry.flush([]);
     }
   });
 });

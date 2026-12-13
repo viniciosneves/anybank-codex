@@ -30,5 +30,5 @@ app:
       issuer: anybank
       # 256-bit base64 secret (HS256). Override in prod via APP_SECURITY_JWT_SECRET.
       secret: ${APP_SECURITY_JWT_SECRET:Y2hhbmdlLW1lLXBsZWFzZS1jaGFuZ2UtbWUtcGxlYXNlLWNoYW5nZS1tZQ==}
-      access-token-ttl: PT15M
+      access-token-ttl: PT20S
       refresh-token-ttl: P7D

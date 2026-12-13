@@ -10,6 +10,7 @@ test('cria, consulta, edita e exclui transações com saldo atualizado', async (
   const registration = await request.post(`${API_BASE_URL}/auth/register`, { data: user });
   expect(registration.status()).toBe(201);
 
+  await page.clock.install();
   await page.goto('/login');
   await page.fill('#login-email', user.email);
   await page.fill('#login-senha', user.password);
@@ -27,6 +28,16 @@ test('cria, consulta, edita e exclui transações com saldo atualizado', async (
   await type.selectOption('deposito');
   await amount.fill('125,50');
   await page.getByRole('button', { name: 'Criar transação' }).click();
+  const creationToast = page.locator('app-feedback-toast').filter({
+    hasText: 'Transação cadastrada com sucesso.',
+  });
+  await expect(creationToast).toBeVisible();
+  await creationToast.hover();
+  await page.clock.fastForward(7000);
+  await expect(creationToast).toBeVisible();
+  await balance.hover();
+  await page.clock.fastForward(7000);
+  await expect(creationToast).toHaveCount(0);
   await expect(statement.getByText('Depósito', { exact: true })).toBeVisible();
   await expect(balance.getByText('R$ 125,50', { exact: true })).toBeVisible();
 
@@ -42,8 +53,24 @@ test('cria, consulta, edita e exclui transações com saldo atualizado', async (
   await expect(statement.getByText('DOC/TED', { exact: true })).toBeVisible();
   await expect(balance.getByText('-R$ 25,51', { exact: true })).toBeVisible();
 
-  page.once('dialog', (dialog) => dialog.accept());
-  await statement.getByRole('button', { name: 'Excluir' }).click();
+  const deleteButton = statement.getByRole('button', { name: 'Excluir' });
+  await deleteButton.click();
+  const dialog = page.getByRole('dialog', { name: 'Excluir transação?' });
+  await expect(dialog.getByText('DOC/TED')).toBeVisible();
+  await expect(dialog.getByText('-R$ 25,51')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Cancelar' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(deleteButton).toBeFocused();
+
+  await deleteButton.click();
+  await dialog.getByRole('button', { name: 'Sim', exact: true }).click();
+  const deletionToast = page.locator('app-feedback-toast').filter({
+    hasText: 'Transação excluída com sucesso.',
+  });
+  await expect(deletionToast).toBeVisible();
+  await deletionToast.getByRole('button', { name: 'Fechar notificação' }).click();
+  await expect(deletionToast).toHaveCount(0);
   await expect(statement.getByText('Sem lançamentos')).toBeVisible();
   await expect(balance.getByText('R$ 0,00', { exact: true })).toBeVisible();
 });

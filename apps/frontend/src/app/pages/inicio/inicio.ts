@@ -13,6 +13,7 @@ import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { DashboardHeader } from '../../components/organisms/dashboard-header/dashboard-header';
 import { SidebarNav, NavLink } from '../../components/organisms/sidebar-nav/sidebar-nav';
+import { FeedbackToast } from '../../components/molecules/feedback-toast/feedback-toast';
 import { BalanceCard } from '../../components/organisms/balance-card/balance-card';
 import { TransactionForm } from '../../components/organisms/transaction-form/transaction-form';
 import {
@@ -32,7 +33,14 @@ const statementDate = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' });
 @Component({
   selector: 'app-inicio-page',
   templateUrl: './inicio.html',
-  imports: [DashboardHeader, SidebarNav, BalanceCard, TransactionForm, StatementCard],
+  imports: [
+    DashboardHeader,
+    SidebarNav,
+    BalanceCard,
+    TransactionForm,
+    StatementCard,
+    FeedbackToast,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class InicioPage {
@@ -43,7 +51,10 @@ export class InicioPage {
   private readonly destroyRef = inject(DestroyRef);
   private readonly entries = signal<Transaction[]>([]);
 
-  protected readonly busy = signal(false);
+  protected readonly pending = signal('');
+  protected readonly busy = computed(() => this.pending() !== '');
+  protected readonly success = signal('');
+  protected readonly selected = signal<StatementItem | null>(null);
   protected readonly loaded = signal(false);
   protected readonly error = signal('');
   protected readonly canReload = signal(false);
@@ -97,13 +108,14 @@ export class InicioPage {
 
   protected reload(afterWrite = false): void {
     this.run(
+      'Carregando extrato…',
       this.transactions.list(),
       (entries) => {
         this.entries.set(entries);
         this.loaded.set(true);
       },
       afterWrite
-        ? 'Alteração salva. O extrato e o saldo podem estar desatualizados.'
+        ? 'Não foi possível atualizar o extrato e o saldo.'
         : 'Não foi possível carregar o extrato.',
       true,
     );
@@ -112,17 +124,22 @@ export class InicioPage {
   protected onTransaction(request: TransactionRequest): void {
     const id = this.editingId();
     this.run(
+      id ? 'Salvando alterações…' : 'Cadastrando transação…',
       id ? this.transactions.update(id, request) : this.transactions.create(request),
       () => {
         this.cancelEdit();
+        this.success.set(
+          id ? 'Transação atualizada com sucesso.' : 'Transação cadastrada com sucesso.',
+        );
         this.reload(true);
       },
-      'Não foi possível salvar a transação.',
+      id ? 'Não foi possível salvar as alterações.' : 'Não foi possível cadastrar a transação.',
     );
   }
 
   protected edit(id: string): void {
     this.run(
+      'Carregando transação…',
       this.transactions.get(id),
       (entry) => {
         this.editingId.set(entry.id);
@@ -139,35 +156,64 @@ export class InicioPage {
     this.amount.set('');
   }
 
-  protected delete(id: string): void {
-    if (this.busy() || !window.confirm('Excluir esta transação?')) return;
+  protected openDelete(id: string, dialog: HTMLDialogElement): void {
+    const item = this.statement().find((entry) => entry.id === id);
+    if (this.busy() || !item) return;
+    this.error.set('');
+    this.canReload.set(false);
+    this.success.set('');
+    this.selected.set(item);
+    dialog.showModal();
+  }
+
+  protected cancelDelete(event: Event, dialog: HTMLDialogElement): void {
+    event.preventDefault();
+    if (this.busy()) return;
+    this.error.set('');
+    this.closeDelete(dialog);
+  }
+
+  protected confirmDelete(dialog: HTMLDialogElement, statement: HTMLElement): void {
+    const item = this.selected();
+    if (!item) return;
     this.run(
-      this.transactions.delete(id),
+      'Excluindo transação…',
+      this.transactions.delete(item.id),
       () => {
-        if (this.editingId() === id) this.cancelEdit();
+        if (this.editingId() === item.id) this.cancelEdit();
+        this.closeDelete(dialog);
+        statement.focus();
+        this.success.set('Transação excluída com sucesso.');
         this.reload(true);
       },
-      'Não foi possível excluir a transação.',
+      'Não foi possível excluir a transação. Tente novamente.',
     );
   }
 
+  private closeDelete(dialog: HTMLDialogElement): void {
+    dialog.close();
+    this.selected.set(null);
+  }
+
   private run<T>(
+    pending: string,
     request: Observable<T>,
     onSuccess: (value: T) => void,
     fallback: string,
     canReload = false,
   ): void {
     if (this.busy()) return;
-    this.busy.set(true);
+    this.pending.set(pending);
+    if (!canReload) this.success.set('');
     this.error.set('');
     this.canReload.set(false);
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (value) => {
-        this.busy.set(false);
+        this.pending.set('');
         onSuccess(value);
       },
       error: (error: HttpErrorResponse) => {
-        this.busy.set(false);
+        this.pending.set('');
         if (error.status === 401) {
           this.onLogout();
           return;

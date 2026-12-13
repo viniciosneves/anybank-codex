@@ -1,0 +1,22 @@
+<div
+  class="pointer-events-auto flex items-center gap-3 rounded-xl border py-2 pr-2 pl-4 text-sm font-medium shadow-md"
+  [class]="
+    tone() === 'error'
+      ? 'border-red-200 bg-red-50 text-red-900'
+      : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+  "
+  (pointerenter)="setHovered(true)"
+  (pointerleave)="setHovered(false)"
+>
+  <p class="flex-1">{{ message() }}</p>
+  <button
+    type="button"
+    aria-label="Fechar notificação"
+    class="flex size-11 shrink-0 items-center justify-center rounded-lg text-xl hover:bg-black/5"
+    (focus)="setFocused(true)"
+    (blur)="setFocused(false)"
+    (click)="dismissed.emit()"
+  >
+    <span aria-hidden="true">×</span>
+  </button>
+</div>
