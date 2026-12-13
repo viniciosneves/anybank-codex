@@ -1,26 +1,45 @@
 <section class="rounded-3xl bg-anybank-card/50 p-8 md:p-10">
-  <h2 class="text-2xl font-bold text-anybank-ink">Nova transação</h2>
+  <h2 class="text-2xl font-bold text-anybank-ink">
+    {{ editing() ? 'Editar transação' : 'Nova transação' }}
+  </h2>
 
   <form class="mt-8 flex max-w-md flex-col gap-6" (submit)="onSubmit($event)">
-    <app-select-field
-      label="Transação"
-      selectId="transaction-type"
-      placeholder="Selecione o tipo de transação"
-      [options]="transactionTypes"
-      [(value)]="type"
-    />
+    <fieldset class="flex flex-col gap-6" [disabled]="busy()">
+      <app-select-field
+        label="Transação"
+        selectId="transaction-type"
+        placeholder="Selecione o tipo de transação"
+        [options]="options"
+        [(value)]="type"
+      />
 
-    <app-form-field
-      label="Valor"
-      inputId="transaction-amount"
-      placeholder="R$  00,00"
-      [(value)]="amount"
-    />
+      <app-form-field
+        label="Valor"
+        inputId="transaction-amount"
+        placeholder="R$  00,00"
+        [value]="amount()"
+        (valueChange)="amount.set($event); invalidAmount.set(false)"
+      />
 
-    <div class="mt-2">
-      <app-button type="submit" variant="primary" [disabled]="!type() || !amount()">
-        Abrir conta
-      </app-button>
-    </div>
+      @if (invalidAmount()) {
+        <p role="alert" class="text-sm text-red-700">
+          Informe um valor maior que zero, com até duas casas decimais.
+        </p>
+      }
+      <div class="flex flex-wrap gap-4">
+        <app-button type="submit" variant="primary" [disabled]="busy() || !type() || !amount()">
+          {{ editing() ? 'Salvar alterações' : 'Criar transação' }}
+        </app-button>
+        @if (editing()) {
+          <button
+            type="button"
+            class="text-sm underline"
+            (click)="invalidAmount.set(false); cancelled.emit()"
+          >
+            Cancelar
+          </button>
+        }
+      </div>
+    </fieldset>
   </form>
 </section>

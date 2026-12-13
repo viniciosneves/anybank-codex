@@ -49,7 +49,7 @@ build-backend:
 test: test-frontend test-backend
 
 test-frontend:
-	cd $(FRONTEND_DIR) && npm test -- --watch=false --browsers=ChromeHeadless
+	cd $(FRONTEND_DIR) && npm test -- --watch=false
 
 test-backend:
 	cd $(BACKEND_DIR) && ./mvnw test

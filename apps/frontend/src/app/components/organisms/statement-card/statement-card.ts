@@ -1,10 +1,12 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { StatementEntry } from '../../molecules/statement-entry/statement-entry';
 
 export interface StatementItem {
+  id: string;
+  type: string;
   amount: string;
   date: string;
-  negative?: boolean;
+  negative: boolean;
 }
 
 @Component({
@@ -14,6 +16,9 @@ export interface StatementItem {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StatementCard {
-  month = input.required<string>();
-  items = input<StatementItem[]>([]);
+  readonly items = input<StatementItem[]>([]);
+  readonly busy = input(false);
+  readonly loaded = input(false);
+  readonly edited = output<string>();
+  readonly deleted = output<string>();
 }

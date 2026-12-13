@@ -24,19 +24,11 @@ test.describe('Login flow', () => {
     await expect(page.getByText('Sem lançamentos')).toBeVisible();
 
     // Session tokens were persisted.
-    const accessToken = await page.evaluate(() =>
-      localStorage.getItem('anybank.accessToken'),
-    );
+    const accessToken = await page.evaluate(() => localStorage.getItem('anybank.accessToken'));
     expect(accessToken).toBeTruthy();
-
-    // Pausa para inspecionar o resultado no navegador (abre o Playwright
-    // Inspector; clique em "Resume" para finalizar o teste).
-    await page.pause();
   });
 
-  test('keeps the user on the login page when credentials are invalid', async ({
-    page,
-  }) => {
+  test('keeps the user on the login page when credentials are invalid', async ({ page }) => {
     await page.goto('/login');
 
     await page.fill('#login-email', TEST_USER.email);
